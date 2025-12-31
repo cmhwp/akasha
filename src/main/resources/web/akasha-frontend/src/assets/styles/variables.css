@@ -1,0 +1,80 @@
+/* Akasha 云杉绿主题变量 */
+:root {
+  /* 核心主色 - 云杉绿色阶 */
+  --arcoblue-1: #E8FFEA;
+  --arcoblue-2: #AFF0B5;
+  --arcoblue-3: #7BE188;
+  --arcoblue-4: #4CD263;
+  --arcoblue-5: #23C343;
+  --arcoblue-6: #00A268; /* 核心主色 */
+  --arcoblue-7: #008050;
+  --arcoblue-8: #00603C;
+  --arcoblue-9: #004028;
+  --arcoblue-10: #002014;
+
+  /* 品牌色别名 */
+  --akasha-primary: #00A268;
+  --akasha-primary-hover: #23C383;
+  --akasha-primary-active: #008050;
+  --akasha-primary-light: #E8FFEA;
+
+  /* 背景色 */
+  --akasha-bg-base: #F2F3F5;
+  --akasha-bg-sidebar: #F7F8FA;
+  --akasha-bg-content: #FFFFFF;
+
+  /* 文字色 */
+  --akasha-text-title: #1D2129;
+  --akasha-text-primary: #4E5969;
+  --akasha-text-secondary: #86909C;
+  --akasha-text-disabled: #C9CDD4;
+
+  /* 边框色 */
+  --akasha-border-light: #E5E6EB;
+  --akasha-border-normal: #C9CDD4;
+
+  /* 阴影 */
+  --akasha-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --akasha-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  --akasha-shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+
+  /* 圆角 */
+  --akasha-radius-sm: 4px;
+  --akasha-radius-md: 8px;
+  --akasha-radius-lg: 12px;
+
+  /* 间距 */
+  --akasha-spacing-xs: 4px;
+  --akasha-spacing-sm: 8px;
+  --akasha-spacing-md: 16px;
+  --akasha-spacing-lg: 24px;
+  --akasha-spacing-xl: 32px;
+}
+
+/* 暗黑模式 */
+body[arco-theme='dark'] {
+  --arcoblue-1: #002014;
+  --arcoblue-2: #004028;
+  --arcoblue-3: #00603C;
+  --arcoblue-4: #008050;
+  --arcoblue-5: #00A268;
+  --arcoblue-6: #23C383; /* 暗色模式下主色要亮一点 */
+  --arcoblue-7: #4CD263;
+
+  --akasha-primary: #23C383;
+  --akasha-primary-hover: #4CD263;
+  --akasha-primary-active: #00A268;
+  --akasha-primary-light: #004028;
+
+  --akasha-bg-base: #17171A;
+  --akasha-bg-sidebar: #232324;
+  --akasha-bg-content: #1D1D1F;
+
+  --akasha-text-title: #F5F5F5;
+  --akasha-text-primary: #C9CDD4;
+  --akasha-text-secondary: #86909C;
+  --akasha-text-disabled: #4E5969;
+
+  --akasha-border-light: #333336;
+  --akasha-border-normal: #4E5969;
+}
