@@ -3,6 +3,7 @@ package com.akasha.search.service;
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch._types.query_dsl.BoolQuery;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
+import co.elastic.clients.elasticsearch._types.Refresh;
 import co.elastic.clients.elasticsearch.core.*;
 import co.elastic.clients.elasticsearch.core.search.Hit;
 import co.elastic.clients.elasticsearch.core.search.HighlightField;
@@ -20,6 +21,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -46,37 +48,46 @@ public class DocSearchService {
                 .value();
 
         if (!exists) {
-            CreateIndexRequest request = CreateIndexRequest.of(c -> c
-                    .index(DocIndex.INDEX_NAME)
-                    .mappings(m -> m
-                            .properties("id", p -> p.long_(l -> l))
-                            .properties("kbId", p -> p.long_(l -> l))
-                            .properties("kbName", p -> p.keyword(k -> k))
-                            .properties("teamId", p -> p.long_(l -> l))
-                            .properties("teamName", p -> p.keyword(k -> k))
-                            .properties("title", p -> p.text(t -> t
-                                    .analyzer("ik_max_word")
-                                    .searchAnalyzer("ik_smart")
-                                    .fields("keyword", f -> f.keyword(k -> k))))
-                            .properties("content", p -> p.text(t -> t
-                                    .analyzer("ik_max_word")
-                                    .searchAnalyzer("ik_smart")))
-                            .properties("status", p -> p.integer(i -> i))
-                            .properties("createdBy", p -> p.long_(l -> l))
-                            .properties("creatorName", p -> p.keyword(k -> k))
-                            .properties("createdAt", p -> p.date(d -> d))
-                            .properties("publishedAt", p -> p.date(d -> d))
-                            .properties("wordCount", p -> p.integer(i -> i))
-                    )
-                    .settings(s -> s
-                            .numberOfShards("1")
-                            .numberOfReplicas("0")
-                    )
-            );
-
-            esClient.indices().create(request);
-            log.info("Created Elasticsearch index: {}", DocIndex.INDEX_NAME);
+            try {
+                // Prefer IK analyzer if installed; fallback to standard analyzer for out-of-box ES.
+                esClient.indices().create(buildCreateIndexRequest("ik_max_word", "ik_smart"));
+                log.info("Created Elasticsearch index: {} (ik)", DocIndex.INDEX_NAME);
+            } catch (Exception e) {
+                log.warn("Create index with IK failed, fallback to standard analyzer: {}", e.getMessage());
+                esClient.indices().create(buildCreateIndexRequest("standard", "standard"));
+                log.info("Created Elasticsearch index: {} (standard)", DocIndex.INDEX_NAME);
+            }
         }
+    }
+
+    private CreateIndexRequest buildCreateIndexRequest(String analyzer, String searchAnalyzer) {
+        return CreateIndexRequest.of(c -> c
+                .index(DocIndex.INDEX_NAME)
+                .mappings(m -> m
+                        .properties("id", p -> p.long_(l -> l))
+                        .properties("kbId", p -> p.long_(l -> l))
+                        .properties("kbName", p -> p.keyword(k -> k))
+                        .properties("teamId", p -> p.long_(l -> l))
+                        .properties("teamName", p -> p.keyword(k -> k))
+                        .properties("title", p -> p.text(t -> t
+                                .analyzer(analyzer)
+                                .searchAnalyzer(searchAnalyzer)
+                                .fields("keyword", f -> f.keyword(k -> k))))
+                        .properties("content", p -> p.text(t -> t
+                                .analyzer(analyzer)
+                                .searchAnalyzer(searchAnalyzer)))
+                        .properties("status", p -> p.integer(i -> i))
+                        .properties("createdBy", p -> p.long_(l -> l))
+                        .properties("creatorName", p -> p.keyword(k -> k))
+                        .properties("createdAt", p -> p.date(d -> d))
+                        .properties("publishedAt", p -> p.date(d -> d))
+                        .properties("wordCount", p -> p.integer(i -> i))
+                )
+                .settings(s -> s
+                        .numberOfShards("1")
+                        .numberOfReplicas("0")
+                )
+        );
     }
 
     /**
@@ -259,13 +270,15 @@ public class DocSearchService {
     /**
      * Bulk index documents
      */
-    public void bulkIndex(List<DocIndex> docs) {
+    public BulkIndexResult bulkIndex(List<DocIndex> docs) {
         if (docs == null || docs.isEmpty()) {
-            return;
+            return BulkIndexResult.empty();
         }
 
         try {
             BulkRequest.Builder br = new BulkRequest.Builder();
+            // Ensure caller can query count immediately after reindex.
+            br.refresh(Refresh.WaitFor);
 
             for (DocIndex doc : docs) {
                 br.operations(op -> op
@@ -280,12 +293,37 @@ public class DocSearchService {
             BulkResponse result = esClient.bulk(br.build());
 
             if (result.errors()) {
-                log.error("Bulk indexing had errors");
+                List<String> errors = result.items().stream()
+                        .filter(i -> i != null && i.error() != null)
+                        .map(i -> {
+                            String reason = i.error().reason();
+                            return reason != null ? reason : String.valueOf(i.error());
+                        })
+                        .limit(5)
+                        .collect(Collectors.toList());
+                log.error("Bulk indexing had errors, sample={}", errors);
+                return BulkIndexResult.failure(docs.size(), errors);
             } else {
                 log.info("Bulk indexed {} documents", docs.size());
+                return BulkIndexResult.success(docs.size());
             }
         } catch (Exception e) {
             log.error("Bulk index failed: {}", e.getMessage());
+            return BulkIndexResult.failure(docs.size(), List.of(e.getMessage()));
+        }
+    }
+
+    public record BulkIndexResult(boolean ok, int attempted, List<String> errors) {
+        public static BulkIndexResult empty() {
+            return new BulkIndexResult(true, 0, List.of());
+        }
+
+        public static BulkIndexResult success(int attempted) {
+            return new BulkIndexResult(true, attempted, List.of());
+        }
+
+        public static BulkIndexResult failure(int attempted, List<String> errors) {
+            return new BulkIndexResult(false, attempted, errors != null ? errors : List.of());
         }
     }
 }

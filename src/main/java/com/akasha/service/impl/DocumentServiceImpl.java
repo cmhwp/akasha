@@ -96,6 +96,8 @@ public class DocumentServiceImpl implements DocumentService {
         catalog.setDeleted(0);
         catalogMapper.insert(catalog);
 
+        // Index draft immediately for search.
+        eventPublisher.publishEvent(new DocUpdateEvent(this, doc.getId()));
         return convertToVO(doc);
     }
 
@@ -192,6 +194,8 @@ public class DocumentServiceImpl implements DocumentService {
         doc.setDraftUpdatedBy(currentUserId);
 
         documentMapper.updateById(doc);
+        // Index latest draft for search.
+        eventPublisher.publishEvent(new DocUpdateEvent(this, docId));
         return convertToVO(doc);
     }
 
